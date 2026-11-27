@@ -1,71 +1,60 @@
-# NDVI Crop Calendar Dashboard
+NDVI Crop Calendar Dashboard
 
-เว็บดูกราฟ NDVI และปฏิทินพืช (วันปลูก/เก็บเกี่ยว) ของไทย กัมพูชา ลาว และอินเดีย
+A web viewer for NDVI charts and crop calendars (planting / harvest dates) for Thailand, Cambodia, Laos and India.
 
-## โครงสร้าง repo
+Repo structure
+Location	Contents	Notes
+branch main	Code only (index.html, .gitignore, scripts)	No JSON data
+branch gh-pages	The website + all JSON data	Recreated on every deploy (history does not accumulate)
 
-| ที่อยู่ | มีอะไร | หมายเหตุ |
-|---|---|---|
-| branch `main` | โค้ดเท่านั้น (`index.html`, `.gitignore`, สคริปต์) | ไม่เก็บข้อมูล JSON |
-| branch `gh-pages` | เว็บ + ข้อมูล JSON ทั้งหมด | ถูกสร้างใหม่ทุกครั้งที่ deploy (ประวัติไม่สะสม) |
+Data lives in the folders thailand/, cambodia/, laos/, india/. They are listed in .gitignore, so they never enter main.
 
-ข้อมูลอยู่ในโฟลเดอร์ `thailand/`, `cambodia/`, `laos/`, `india/` ซึ่งถูกระบุใน `.gitignore` จึงไม่เข้า `main`
+Each country has these files:
 
-แต่ละประเทศมีไฟล์:
-- `raw_index.json` ดัชนีว่า ID ไหนอยู่ไฟล์จังหวัดไหน
-- `raw/<จังหวัด>.json` ข้อมูล NDVI แยกตามจังหวัด
-- `est_ndvi.json` วันปลูก/เก็บเกี่ยวที่ประมาณได้ของแต่ละแปลง
+raw_index.json – index telling which province file each ID is in
+raw/<province>.json – NDVI data split by province
+est_ndvi.json – estimated planting / harvest dates for each plot
+Weekly data update
+Run readcsv_json_test_v3_GIT.py. It writes the JSON files to D:\GIT_HUB\ndvi_dashboard (old raw/*.json files are deleted before the new ones are written).
+Run python deploy_gh_pages.py and type yes when asked.
+Wait about 1–2 minutes, then open the site. Press Ctrl+F5 if you still see old data.
 
-## อัปเดตข้อมูลรายสัปดาห์
+No need to commit the data in GitHub Desktop.
 
-1. รัน `readcsv_json_test_v3_GIT.py` สคริปต์จะเขียนไฟล์ JSON ลง `D:\GIT_HUB\ndvi_dashboard` (ลบไฟล์ `raw/*.json` เก่าก่อนเขียนใหม่)
-2. รัน `python deploy_gh_pages.py` แล้วพิมพ์ `yes` เมื่อถาม
-3. รอประมาณ 1–2 นาที แล้วเปิดเว็บ กด Ctrl+F5 ถ้ายังเห็นข้อมูลเก่า
+Editing the web page (index.html)
+Edit the file and test it locally.
+Commit and push to main as usual.
+Run python deploy_gh_pages.py to publish it.
+First-time setup (already done)
+Settings → Pages → Deploy from a branch → gh-pages / (root)
+.gitignore contains thailand/, cambodia/, laos/, india/, __pycache__/
+deploy_gh_pages.py has SOURCE, REPO and HTML set at the very top of the file
+Adding a new country
 
-ไม่ต้อง commit ข้อมูลใน GitHub Desktop
+Three places need to be edited (example: adding a vietnam/ folder).
 
-## แก้ตัวเว็บ (`index.html`)
+.gitignore – add the line vietnam/ before running the data script for the first time. Otherwise the data will enter main and the repo will grow.
+deploy_gh_pages.py – add "vietnam" to the COUNTRIES list at the top of the file. If you don't, the new country will not be sent to the website.
+index.html – the country must be added to the web page (country list and data path). Check the code to see exactly which places need editing before adding it.
 
-1. แก้ไฟล์ แล้วทดสอบในเครื่อง
-2. commit และ push เข้า `main` ตามปกติ
-3. รัน `python deploy_gh_pages.py` เพื่อขึ้นเว็บ
+Make sure the new folder has raw_index.json, raw/ and est_ndvi.json, then run python deploy_gh_pages.py.
 
-## ตั้งค่าครั้งแรก (ทำแล้ว)
+Alternative: if you don't want to edit .gitignore every time, switch to an "ignore everything except the listed code files" style (/* followed by !index.html, !README.md, etc.). The catch is that whenever you add a new code file you must add its !filename line yourself.
 
-- Settings → Pages → Deploy from a branch → `gh-pages` / `(root)`
-- `.gitignore` มี `thailand/`, `cambodia/`, `laos/`, `india/`, `__pycache__/`
-- `deploy_gh_pages.py` ตั้งค่า `SOURCE`, `REPO`, `HTML` ไว้บรรทัดบนสุดของไฟล์
+Cautions
+deploy_gh_pages.py uses git push --force on the gh-pages branch only. Old data on gh-pages is replaced completely. The source data is the CSV files on OneDrive and can be regenerated with the scripts.
+Never remove the country folders from .gitignore, otherwise the data will enter main and the repo will grow every week.
+The deploy script needs Git installed on the machine and you must already be logged in to GitHub.
+Before deploying, check that all 4 countries have raw_index.json; otherwise the script stops with an error message.
+Cambodia data: est_ndvi.json contains more plots than have NDVI data in raw (checked 2026-11-19). Plots without raw data will have no NDVI line.
+Troubleshooting
+Symptom	Common cause	Fix
+Site opens but shows no data	Not deployed yet, or Pages points to the wrong branch	Check that the gh-pages branch has the country folders and that Pages is set correctly
+Old data is shown	Browser cache	Press Ctrl+F5
+Missing ... raw_index.json	The data script has not been run yet	Run readcsv_json_test_v3_GIT.py first
+git push failed	Not logged in to GitHub, or no permission	Try a normal git push once to log in
+python not recognized	PATH is not set	Use py deploy_gh_pages.py
+A province disappeared after the update	No plots in that province this round	Normal – that province's file is deleted and left out of the index
 
-## เพิ่มประเทศใหม่
-
-ต้องแก้ 3 ที่ (ตัวอย่าง: เพิ่มโฟลเดอร์ `vietnam/`)
-
-1. `.gitignore` เพิ่มบรรทัด `vietnam/` **ก่อน**รันสคริปต์สร้างข้อมูลครั้งแรก มิฉะนั้นข้อมูลจะเข้า `main` และ repo จะโตขึ้น
-2. `deploy_gh_pages.py` เพิ่ม `"vietnam"` ในรายการ `COUNTRIES` ที่บรรทัดบนสุดของไฟล์ ถ้าไม่เพิ่ม ประเทศใหม่จะไม่ถูกส่งขึ้นเว็บ
-3. `index.html` ต้องเพิ่มประเทศในหน้าเว็บ (รายการประเทศและ path ข้อมูล) ตรวจในโค้ดว่าต้องแก้จุดใดบ้างก่อนเพิ่มจริง
-
-ตรวจว่าโฟลเดอร์ใหม่มี `raw_index.json`, `raw/` และ `est_ndvi.json` ครบ แล้วรัน `python deploy_gh_pages.py`
-
-ทางเลือก: ถ้าไม่อยากแก้ `.gitignore` ทุกครั้ง เปลี่ยนเป็นแบบ "เมินทุกอย่างยกเว้นไฟล์โค้ดที่ระบุ" (`/*` แล้วตามด้วย `!index.html`, `!README.md` ฯลฯ) แต่เมื่อเพิ่มไฟล์โค้ดใหม่ต้องเพิ่มบรรทัด `!ชื่อไฟล์` เอง
-
-## ข้อควรระวัง
-
-- `deploy_gh_pages.py` ใช้ `git push --force` กับ branch `gh-pages` เท่านั้น ข้อมูลเก่าบน `gh-pages` จะถูกแทนที่ทั้งหมด ต้นฉบับข้อมูลอยู่ใน CSV ของ OneDrive และสร้างใหม่ได้จากสคริปต์
-- อย่าเอาโฟลเดอร์ประเทศออกจาก `.gitignore` ไม่เช่นนั้นข้อมูลจะเข้า `main` และ repo จะโตขึ้นทุกสัปดาห์
-- สคริปต์ deploy ต้องการ Git ที่ติดตั้งในเครื่องและล็อกอิน GitHub ไว้แล้ว
-- ก่อน deploy ตรวจว่าทั้ง 4 ประเทศมี `raw_index.json` มิฉะนั้นสคริปต์จะหยุดพร้อมข้อความแจ้ง
-- ข้อมูลกัมพูชา: `est_ndvi.json` มีแปลงมากกว่าที่มีข้อมูล NDVI ใน raw (ตรวจเมื่อ 2026-11-19) แปลงที่ไม่มี raw จะไม่มีเส้น NDVI
-
-## แก้ปัญหาเบื้องต้น
-
-| อาการ | สาเหตุที่พบบ่อย | วิธีแก้ |
-|---|---|---|
-| เว็บเปิดแต่ไม่มีข้อมูล | ยังไม่ได้ deploy หรือ Pages ยังชี้ผิด branch | ตรวจว่า branch `gh-pages` มีโฟลเดอร์ประเทศ และตั้ง Pages ถูก |
-| เห็นข้อมูลเก่า | แคชของเบราว์เซอร์ | กด Ctrl+F5 |
-| `Missing ... raw_index.json` | ยังไม่ได้รันสคริปต์สร้างข้อมูล | รัน `readcsv_json_test_v3_GIT.py` ก่อน |
-| `git push failed` | ยังไม่ได้ล็อกอิน GitHub หรือไม่มีสิทธิ์ | ลอง `git push` ธรรมดาหนึ่งครั้งเพื่อล็อกอิน |
-| `python` ไม่รู้จัก | ไม่ได้ตั้ง PATH | ใช้ `py deploy_gh_pages.py` |
-| จังหวัดหายไปหลังอัปเดต | ไม่มีแปลงในจังหวัดนั้นในรอบนี้ | ปกติ ไฟล์ของจังหวัดนั้นถูกลบและไม่อยู่ในดัชนี |
-
-## git size api
-## https://api.github.com/repos/gisfitt/ndvi_dashboard
+Git repo size API
+https://api.github.com/repos/gisfitt/ndvi_dashboard
