@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NDVI Recheck </title>  <!-- version V29 -->
+<title>NDVI Recheck</title>  <!-- version V30 -->
 <script src="https://cdn.plot.ly/plotly-basic-2.27.0.min.js" defer></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -24,14 +24,15 @@
     background: linear-gradient(90deg, #0f3d0f 0%, #1a5f1a 40%, #1e7a1e 100%);
     color: white;
     padding: 0 18px;
-    height: 48px;
+    height: 56px;
     display: flex;
     align-items: center;
     gap: 14px;
     flex-shrink: 0;
     box-shadow: 0 2px 10px rgba(0,0,0,0.35);
     flex-wrap: nowrap;
-    overflow: hidden;
+    overflow: visible;   /* lets the dataset dropdown menu hang below the header */
+    position: relative; z-index: 1500;
   }
   /* Brand */
   .h-brand {
@@ -74,9 +75,32 @@
   }
   #header select:hover { background: rgba(255,255,255,0.22); }
   #header select option { color: #222; background: white; font-weight: 400; }
+  /* Dataset switch: custom dropdown (grouped by crop), same height / radius as the dropdowns next to it */
+  #header select { height: 30px; }
+  .dd { position: relative; width: 190px; }
+  .dd-btn {
+    width: 100%; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 0 10px; border-radius: 6px; border: 1px solid #fff; background: #fff; color: #0f3d0f;
+    font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .dd-btn:after { content: ""; width: 6px; height: 6px; flex: none; border-right: 1.5px solid #0f3d0f; border-bottom: 1.5px solid #0f3d0f; transform: rotate(45deg) translateY(-2px); transition: transform .15s; }
+  .dd.open .dd-btn:after { transform: rotate(225deg) translateY(-2px); }
+  .dd-btn:focus-visible { outline: 2px solid #ffd54f; outline-offset: 1px; }
+  .dd-menu {
+    display: none; position: absolute; left: 0; top: 34px; min-width: 100%; z-index: 2000;
+    background: #fff; color: #222; border-radius: 8px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+  }
+  .dd.open .dd-menu { display: block; }
+  .dd-grp { padding: 6px 12px 4px; font-size: 9px; letter-spacing: .5px; text-transform: uppercase; color: #888; background: #f6f6f4; }
+  .dd-opt { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 12px; cursor: pointer; border-bottom: 1px solid #eee; white-space: nowrap; }
+  .dd-opt:hover { background: #f1f6ea; }
+  .dd-opt .ck { width: 12px; font-size: 11px; color: #27500a; }
+  .dd-opt.on { background: #eaf3de; color: #27500a; font-weight: 700; }
+  .dd-opt.dis { color: #aaa; cursor: default; background: #fff; }
   #countrySelect  { width: 110px; }
+  #datasetSelect { display: none; }
   #combineSelect  { width: 160px; }
-  #estimateSelect { width: 150px; }
+  #estimateSelect { width: 160px; }
   #estDebug {
     font-size: 10px; opacity: 0.7;
     background: rgba(0,0,0,0.25);
@@ -136,6 +160,7 @@
     font-size: 14px; font-weight: 800; color: #1a3a6a;
     margin-bottom: 10px; letter-spacing: 0.2px;
   }
+  .cs-sub { font-size: 11px; font-weight: 600; color: #5a6b8c; margin-top: 2px; letter-spacing: 0; }
   .cs-stats {
     display: grid; grid-template-columns: 1fr 1fr;
     gap: 6px; margin-bottom: 8px;
@@ -878,7 +903,6 @@
   @media (max-width: 1100px) {
     #estDebug     { display: none; }
     #sidebar      { width: 190px; min-width: 160px; }
-    #countrySelect  { width: 90px; }
     #combineSelect  { width: 130px; }
     #estimateSelect { width: 120px; }
   }
@@ -904,10 +928,14 @@
     .h-sub       { display: none; }
     .h-title     { font-size: 13px; }
     #header .hgroup      { flex: 1; min-width: 80px; }
-    #countrySelect       { width: 80px; }
+    #header .hgroup-ds { flex: 1 1 56%; min-width: 0; }
+    #header .hgroup-c  { flex: 1 1 36%; min-width: 0; }
+    #countrySelect       { width: 100%; font-size: 11px; }
+    .dd { width: 100%; }
     #combineSelect       { width: 100%; font-size: 11px; }
     #estimateSelect      { width: 100%; font-size: 11px; }
-    #statusBadge         { font-size: 10px; padding: 3px 8px; margin-left: 0; }
+    #statusBadge         { font-size: 10px; padding: 3px 8px; margin-left: 0; flex: 1 1 100%; text-align: center; }
+    #header .hgroup:not(.hgroup-c):not(.hgroup-ds) { min-width: 110px; }
 
     /* Main: stack sidebar + chart vertically */
     #main { flex-direction: column; overflow: visible; height: auto; }
@@ -984,22 +1012,28 @@
     <!-- <span class="h-icon">🛰️</span> -->
     <div>
       <div class="h-title">NDVI Recheck</div>
-      <div class="h-sub">Planting &amp; Harvest (v.28)</div>
+      <div class="h-sub">Planting &amp; Harvest (v.30)</div>
     </div>
   </div>
 
   <div class="hdiv"></div>
 
-  <div class="hgroup">
-    <!-- add country -->
+  <div class="hgroup hgroup-c">
+    <!-- add country: 1) option here  2) COUNTRIES in the script  3) .gitignore + deploy script -->
     <label>Country</label>
-    <select id="countrySelect" onchange="onCountryChange()">
-      <option value="Cambodia">Cambodia</option>
-      <option value="Thailand">Thailand</option>
-      <option value="India">India</option>
-      <option value="Laos">Laos</option>
-    </select>
+    <select id="countrySelect" onchange="onCountryChange()" aria-label="Country"></select>
   </div>
+
+  <div class="hdiv" id="dsDiv"></div>
+
+  <div class="hgroup hgroup-ds" id="dsGroup">
+    <!-- Dataset (crop / season) of the selected country. Shown only when the country has sub-folders (e.g. thailand/corn_crop12/). -->
+    <label>Dataset</label>
+    <div class="dd" id="datasetDD"><button type="button" class="dd-btn" id="ddBtn" aria-haspopup="listbox" aria-expanded="false"><span id="ddLabel"></span></button><div class="dd-menu" id="ddMenu" role="listbox"></div></div>
+    <select id="datasetSelect" aria-label="Dataset"></select>
+  </div>
+
+  <div class="hdiv"></div>
 
   <div class="hgroup">
     <label>Raw NDVI</label>
@@ -1268,7 +1302,7 @@
     <div id="emptyState" style="display:none">
       <div class="es-icon">📊</div>
       <div class="es-msg">No data loaded</div>
-      <div class="es-hint">Place raw_ndvi.json and est_ndvi.json in the country folder (e.g. cambodia/)</div>
+      <div class="es-hint">Place raw_index.json / raw_ndvi.json and est_ndvi.json in the country folder (e.g. cambodia/ or thailand/corn_crop12/)</div>
     </div>
   </div>
 
@@ -1297,8 +1331,91 @@ document.addEventListener('DOMContentLoaded', function() {
 // ═══════════════════════════════════════════════════════════════════
 //  STATE
 // ═══════════════════════════════════════════════════════════════════
+// ── Countries and datasets ─────────────────────────────────────────────
+// key = data folder name (lower case). Each dataset is a sub-folder <key>/<dir>/ holding raw_index.json, raw/ and est_ndvi.json (e.g. cambodia/corn_crop12/).
+// (A country with no `datasets` list would use <key>/ directly.)
+// To add a country: add it here (+ .gitignore + COUNTRIES in deploy_gh_pages.py). To add a dataset: add one line to its datasets list.
+const COUNTRIES = {
+  cambodia: { label: 'Cambodia', datasets: [
+    { dir: 'corn_crop12', group: 'Corn', short: 'Crop 1-2', label: 'Corn · Crop 1-2' },
+    { dir: 'corn_crop3',  group: 'Corn', short: 'Crop 3',   label: 'Corn · Crop 3' },
+  ] },
+  thailand: { label: 'Thailand', datasets: [
+    { dir: 'corn_crop12', group: 'Corn', short: 'Crop 1-2', label: 'Corn · Crop 1-2' },
+    { dir: 'corn_crop3',  group: 'Corn', short: 'Crop 3',   label: 'Corn · Crop 3' },
+    // { dir: 'cassava_crop1', group: 'Cassava', short: 'Crop 1', label: 'Cassava · Crop 1' },
+  ], soon: ['Cassava'] },   // `soon` = groups shown greyed-out until their first dataset is added
+  india: { label: 'India', datasets: [
+    { dir: 'corn_crop12', group: 'Corn', short: 'Crop 1-2', label: 'Corn · Crop 1-2' },
+  ] },
+  laos: { label: 'Laos', datasets: [
+    { dir: 'corn_crop12', group: 'Corn', short: 'Crop 1-2', label: 'Corn · Crop 1-2' },
+  ] },
+};
+const DEFAULT_COUNTRY = 'cambodia';
+const countryKey = () => document.getElementById('countrySelect').value;
+const datasetsOf = k => (COUNTRIES[k] && COUNTRIES[k].datasets) || [];
+
+function syncDatasetButtons() {
+  const ds = datasetsOf(countryKey());
+  const v = document.getElementById('datasetSelect').value;
+  const d = ds.find(x => x.dir === v) || ds[0];
+  document.getElementById('ddLabel').textContent = d ? d.label : '';
+  document.querySelectorAll('#ddMenu .dd-opt[data-dir]').forEach(o => {
+    const on = o.dataset.dir === v;
+    o.classList.toggle('on', on);
+    o.setAttribute('aria-selected', on ? 'true' : 'false');
+    o.querySelector('.ck').textContent = on ? '✓' : '';
+  });
+}
+/** Rebuilds the dataset dropdown for the selected country; hides it when the country has no sub-datasets. */
+function buildDatasetMenu() {
+  const k = countryKey();
+  const ds = datasetsOf(k);
+  const sel = document.getElementById('datasetSelect');
+  const menu = document.getElementById('ddMenu');
+  sel.innerHTML = ds.map(d => `<option value="${d.dir}">${d.label}</option>`).join('');
+  const groups = [...new Set(ds.map(d => d.group))];
+  ((COUNTRIES[k] && COUNTRIES[k].soon) || []).forEach(g => { if (!groups.includes(g)) groups.push(g); });
+  menu.innerHTML = groups.map(g => {
+    const items = ds.filter(d => d.group === g);
+    const body = items.length
+      ? items.map(d => `<div class="dd-opt" role="option" tabindex="-1" data-dir="${d.dir}"><span class="ck"></span>${d.short}</div>`).join('')
+      : `<div class="dd-opt dis" role="option" aria-disabled="true"><span class="ck"></span>Coming soon</div>`;
+    return `<div class="dd-grp">${g}</div>${body}`;
+  }).join('');
+  const show = ds.length > 0;
+  document.getElementById('dsGroup').style.display = show ? '' : 'none';
+  document.getElementById('dsDiv').style.display = show ? '' : 'none';
+  if (show) { sel.value = ds[0].dir; syncDatasetButtons(); }
+}
+(function initCountryAndDataset() {
+  const csel = document.getElementById('countrySelect');
+  csel.innerHTML = Object.entries(COUNTRIES).map(([k, c]) => `<option value="${k}">${c.label}</option>`).join('');
+  csel.value = DEFAULT_COUNTRY;
+  buildDatasetMenu();
+  const dd = document.getElementById('datasetDD');
+  const btn = document.getElementById('ddBtn');
+  const menu = document.getElementById('ddMenu');
+  const sel = document.getElementById('datasetSelect');
+  const setOpen = o => { dd.classList.toggle('open', o); btn.setAttribute('aria-expanded', o ? 'true' : 'false'); };
+  btn.addEventListener('click', e => { e.stopPropagation(); setOpen(!dd.classList.contains('open')); });
+  menu.addEventListener('click', e => {
+    const o = e.target.closest('.dd-opt[data-dir]');
+    if (!o) return;
+    setOpen(false);
+    if (o.dataset.dir === sel.value) return;
+    sel.value = o.dataset.dir;
+    syncDatasetButtons();
+    onDatasetChange();
+  });
+  document.addEventListener('click', e => { if (!dd.contains(e.target)) setOpen(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dd.classList.contains('open')) { setOpen(false); btn.focus(); } });
+})();
+
 const S = {
-  country:    'Cambodia',
+  country:    COUNTRIES[DEFAULT_COUNTRY].label,
+  crop:       (datasetsOf(DEFAULT_COUNTRY)[0] || { dir: '' }).dir,   // selected dataset = sub-folder of the country folder ('' = country has none)
   combineFile:  null,
   estimateFile: null,
   _estTable:    null,   // { h, d } of est_ndvi.json, for the CSV download
@@ -1418,6 +1535,9 @@ function flashMsg(elId, msg, color='#1a7a1a') {
 // Caching: 'no-cache' = the browser ALWAYS asks the server "has this file changed?" (Last-Modified / ETag).
 // Unchanged file → HTTP 304, nothing is downloaded again; regenerated file → the new version is downloaded.
 const FETCH_OPTS = { cache: 'no-cache' };
+
+/** Folder that holds raw_index.json / raw/ / est_ndvi.json of the selected country/dataset, e.g. cambodia or thailand/corn_crop12 */
+function dataDir() { return S.crop ? `${S.country.toLowerCase()}/${S.crop}` : S.country.toLowerCase(); }
 
 async function loadCountryFiles(country) {
   // Direct JSON files: raw_ndvi.json = combine data, est_ndvi.json = estimate data
@@ -1877,7 +1997,7 @@ async function loadCombineData(filename, waitFor) {
   S._gen = (S._gen || 0) + 1;          // invalidates downloads still running for the previous country/file
   try {
     if (await tryLoadSplitIndex(waitFor)) { hideLoading(); return; }      // v28: per-province files
-    const g = await loadTable(`${S.country.toLowerCase()}/${filename}`, 'combine', progressTo(filename));
+    const g = await loadTable(`${dataDir()}/${filename}`, 'combine', progressTo(filename));
     await _beforeInit(waitFor);
     processAllRows(g);
     setStatus(`✓ ${g.ids.length.toLocaleString()} plots loaded`, 'ok');
@@ -1905,7 +2025,7 @@ async function loadEstimateData(filename) {
     return;
   }
   try {
-    const tab = await loadTable(`${S.country.toLowerCase()}/${filename}`, 'estimate', progressTo(filename));
+    const tab = await loadTable(`${dataDir()}/${filename}`, 'estimate', progressTo(filename));
     const h = tab.h, d = tab.d;
     S._estTable = tab;                 // kept for the CSV download (no second copy of the raw text)
     S._estFilename = filename;
@@ -2222,7 +2342,7 @@ async function _beforeInit(waitFor) {
 async function tryLoadSplitIndex(waitFor) {
   let index;
   try {
-    const r = await fetch(`${S.country.toLowerCase()}/raw_index.json`, FETCH_OPTS);
+    const r = await fetch(`${dataDir()}/raw_index.json`, FETCH_OPTS);
     if (!r.ok) return false;
     index = await r.json();
   } catch (e) { return false; }
@@ -2249,7 +2369,7 @@ function ensurePartLoaded(part) {
   if (!sp.promises[part.file]) {
     const gen = S._gen;
     sp.promises[part.file] = (async () => {
-      const g = await loadTable(`${S.country.toLowerCase()}/${part.file}`, 'combine', progressTo(part.key || part.file));
+      const g = await loadTable(`${dataDir()}/${part.file}`, 'combine', progressTo(part.key || part.file));
       if (gen !== S._gen || S._split !== sp) return;    // country/file changed while downloading → drop the data
       applyPartData(g);
       sp.loaded.push(part);
@@ -2534,7 +2654,7 @@ function updateCountrySummary() {
     `<span class="cs-tag">${c.key}</span>`).join('');
 
   el.innerHTML = `
-    <div class="cs-country">🌍 ${S.country}</div>
+    <div class="cs-country">🌍 ${S.country}${S.crop ? `<div class="cs-sub">${(datasetsOf(S.country.toLowerCase()).find(d => d.dir === S.crop) || {}).label || S.crop}</div>` : ''}</div>
     <div class="cs-stats">
       <div class="cs-stat">
         <span class="cs-num">${totalIds.toLocaleString()}</span>
@@ -3308,20 +3428,20 @@ async function exportResults() {
     const res = await fetch('/api/export', {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ country: S.country, rows }),
+      body: JSON.stringify({ country: S.country, crop: S.crop, rows }),
     });
     const data = await res.json();
     if (res.ok) {
       flashMsg('exportMsg', `✓ ${data.message}`);
       // Also trigger a browser download as backup
-      downloadCsv(rows, data.filename || `NDVI_recheck_${S.country}.csv`);
+      downloadCsv(rows, data.filename || `NDVI_recheck_${S.country}${S.crop ? '_' + S.crop : ''}.csv`);
     } else {
       flashMsg('exportMsg', `✗ ${data.error}`, '#cc0000');
     }
   } catch(e) {
     // If server not available (direct file open), do browser download only
     const ts   = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
-    const fname = `NDVI_recheck_${S.country}_${ts}.csv`;
+    const fname = `NDVI_recheck_${S.country}${S.crop ? '_' + S.crop : ''}_${ts}.csv`;
     downloadCsv(rows, fname);
     flashMsg('exportMsg', `✓ Downloaded ${fname}`);
   }
@@ -3349,10 +3469,22 @@ function downloadCsv(rows, filename) {
 //  DROPDOWN CHANGE HANDLERS
 // ═══════════════════════════════════════════════════════════════════
 async function onCountryChange() {
-  S.country = document.getElementById('countrySelect').value;
+  buildDatasetMenu();                          // dataset list of the new country (or hidden)
+  S.country = COUNTRIES[countryKey()].label;
+  S.crop = datasetsOf(countryKey()).length ? document.getElementById('datasetSelect').value : '';
   S.results = {};
   renderSavedList();
   showLoading('Switching country…');
+  await refreshFileDropdowns();
+  await reloadAll();
+  hideLoading();
+}
+
+async function onDatasetChange() {
+  S.crop = document.getElementById('datasetSelect').value;
+  S.results = {};
+  renderSavedList();
+  showLoading('Switching dataset…');
   await refreshFileDropdowns();
   await reloadAll();
   hideLoading();
